@@ -36,9 +36,9 @@ def test_periodic_arrivals_are_all_considered():
 
 
 def test_high_priority_waits_for_non_preemptive_frame():
-    low = Message("low", 2, 4000, 20, 10)
-    high = Message("high", 1, 1000, 20, 10)
-    assert arbitration_time(high, [low, high], CHANNEL) == pytest.approx(8.3)
+    low = Message("low", 2, 8000, 20, 20)
+    high = Message("high", 1, 1000, 10, 20)
+    assert arbitration_time(high, [low, high], CHANNEL) == pytest.approx(10.3)
 
 
 def test_jitter_is_range_and_rejects_empty():
