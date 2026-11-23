@@ -52,7 +52,10 @@ def load_messages(path: str | Path) -> list[Message]:
     file_path = Path(path)
     try:
         with file_path.open(newline="", encoding="utf-8-sig") as file:
-            rows = list(csv.DictReader(file))
+            reader = csv.DictReader(file)
+            if reader.fieldnames is not None and "name" not in reader.fieldnames:
+                raise DataValidationError(f"{file_path}: отсутствует обязательный столбец 'name'")
+            rows = list(reader)
     except OSError as error:
         raise DataValidationError(f"Не удалось открыть файл сообщений: {file_path}") from error
     if not rows:
@@ -61,7 +64,7 @@ def load_messages(path: str | Path) -> list[Message]:
     messages: list[Message] = []
     names: set[str] = set()
     for line, row in enumerate(rows, start=2):
-        name = row.get("name", "").strip()
+        name = (row.get("name") or "").strip()
         if not name or name in names:
             raise DataValidationError(f"{file_path}, строка {line}: имя сообщения пустое или повторяется")
         names.add(name)
