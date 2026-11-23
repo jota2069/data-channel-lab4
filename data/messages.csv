@@ -1,0 +1,5 @@
+name,priority,size_bits,period_ms,deadline_ms
+SafetyStop,1,800,10,4.0
+ControlCommand,2,1200,20,6.0
+StatusUpdate,3,2400,50,9.0
+Diagnostics,4,3200,100,20.0
