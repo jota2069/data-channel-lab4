@@ -1,6 +1,8 @@
 """Загрузка и проверка данных канала из CSV-файлов."""
 
 import csv
+from decimal import Decimal, InvalidOperation
+from math import isfinite
 from pathlib import Path
 
 from .models import Channel, Message
@@ -10,11 +12,15 @@ class DataValidationError(ValueError):
     """Ошибка в формате или значениях входных данных."""
 
 
-def _number(row: dict[str, str], key: str, path: Path, line: int, integer: bool = False):
+def _number(row: dict[str, str], key: str, path: Path, line: int, number_type: type):
     try:
-        value = int(row[key]) if integer else float(row[key])
-    except (KeyError, TypeError, ValueError) as error:
+        value = number_type(row[key])
+    except (KeyError, TypeError, ValueError, InvalidOperation) as error:
         raise DataValidationError(f"{path}, строка {line}: поле '{key}' должно быть числом") from error
+    if (isinstance(value, Decimal) and not value.is_finite()) or (
+        isinstance(value, float) and not isfinite(value)
+    ):
+        raise DataValidationError(f"{path}, строка {line}: поле '{key}' должно быть конечным")
     return value
 
 
@@ -30,9 +36,9 @@ def load_channel(path: str | Path) -> Channel:
     if len(rows) != 1:
         raise DataValidationError(f"{file_path}: ожидается ровно одна строка с параметрами канала")
     row = rows[0]
-    speed = _number(row, "speed_bps", file_path, 2, integer=True)
-    propagation = _number(row, "propagation_delay_ms", file_path, 2)
-    processing = _number(row, "processing_delay_ms", file_path, 2)
+    speed = _number(row, "speed_bps", file_path, 2, int)
+    propagation = _number(row, "propagation_delay_ms", file_path, 2, Decimal)
+    processing = _number(row, "processing_delay_ms", file_path, 2, Decimal)
     if speed <= 0:
         raise DataValidationError(f"{file_path}: скорость канала должна быть положительной")
     if propagation < 0 or processing < 0:
@@ -59,10 +65,10 @@ def load_messages(path: str | Path) -> list[Message]:
         if not name or name in names:
             raise DataValidationError(f"{file_path}, строка {line}: имя сообщения пустое или повторяется")
         names.add(name)
-        priority = _number(row, "priority", file_path, line, integer=True)
-        size = _number(row, "size_bits", file_path, line, integer=True)
-        period = _number(row, "period_ms", file_path, line)
-        deadline = _number(row, "deadline_ms", file_path, line)
+        priority = _number(row, "priority", file_path, line, int)
+        size = _number(row, "size_bits", file_path, line, int)
+        period = _number(row, "period_ms", file_path, line, float)
+        deadline = _number(row, "deadline_ms", file_path, line, Decimal)
         if priority <= 0 or size <= 0 or period <= 0 or deadline <= 0:
             raise DataValidationError(
                 f"{file_path}, строка {line}: приоритет, размер, период и дедлайн должны быть положительными"

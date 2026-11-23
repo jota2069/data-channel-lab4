@@ -1,10 +1,12 @@
 """Консольный запуск практической работы №4."""
 
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 from src.calculations import (
-    arbitration_time,
     delivery_delay,
+    delivery_samples,
     jitter,
     meets_deadline,
     transmission_time,
@@ -12,8 +14,8 @@ from src.calculations import (
 from src.loader import DataValidationError, load_channel, load_messages
 
 
-def _format(value: float) -> str:
-    return f"{value:.3f}"
+def _format(value: Decimal | Fraction | float) -> str:
+    return f"{float(value):.3f}"
 
 
 def main() -> int:
@@ -22,7 +24,8 @@ def main() -> int:
         channel = load_channel(root / "data" / "channel.csv")
         messages = load_messages(root / "data" / "messages.csv")
         base_delays = [delivery_delay(message, channel) for message in messages]
-        arbitration_delays = [arbitration_time(message, messages, channel) for message in messages]
+        samples = delivery_samples(messages, channel)
+        arbitration_delays = [max(samples[message]) for message in messages]
     except (DataValidationError, ValueError) as error:
         print(f"Ошибка исходных данных: {error}")
         return 1
@@ -50,8 +53,14 @@ def main() -> int:
     for message, base, with_arbitration in zip(messages, base_delays, arbitration_delays):
         print(f"  {message.name}: ожидание в очереди до {_format(with_arbitration - base)} мс")
 
-    print(f"\nДжиттер базовых задержек: {_format(jitter(base_delays))} мс")
-    print(f"Джиттер с арбитражем: {_format(jitter(arbitration_delays))} мс")
+    print("\nДжиттер по экземплярам каждого типа:")
+    for message in messages:
+        delays = samples[message]
+        note = " (один экземпляр)" if len(delays) == 1 else ""
+        print(f"  {message.name}: {_format(jitter(delays))} мс{note}")
+
+    print(f"\nРазброс базовых задержек между типами: {_format(jitter(base_delays))} мс")
+    print(f"Разброс максимальных задержек между типами: {_format(jitter(arbitration_delays))} мс")
     failed = [message.name for message, delay in zip(messages, arbitration_delays) if not meets_deadline(message, delay)]
     if failed:
         print(f"Заключение: дедлайн нарушен для сообщений: {', '.join(failed)}.")
