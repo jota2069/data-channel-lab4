@@ -1,4 +1,5 @@
-"""Расчет временных характеристик сообщений в канале."""
+
+"""расчет временных характеристик сообщений в канале"""
 
 from fractions import Fraction
 from math import lcm
@@ -7,7 +8,7 @@ from .models import Channel, Message
 
 
 def transmission_time(msg: Message, channel: Channel) -> Fraction:
-    """Возвращает время передачи в миллисекундах: биты / (бит/с) * 1000."""
+    """возвращает время передачи в миллисекундах: биты / (бит/с) * 1000"""
 
     return Fraction(msg.size_bits * 1000, channel.speed_bps)
 
@@ -18,13 +19,13 @@ def _channel_delay(channel: Channel) -> Fraction:
 
 
 def delivery_delay(msg: Message, channel: Channel) -> Fraction:
-    """Задержка без конкуренции: передача + распространение + обработка."""
+    """задержка без конкуренции: передача + распространение + обработка"""
 
     return transmission_time(msg, channel) + _channel_delay(channel)
 
 
 def _hyperperiod(messages: list[Message]) -> int:
-    """Находит гиперпериод для целочисленных периодов в миллисекундах."""
+    """находит гиперпериод для целочисленных периодов в миллисекундах"""
 
     periods = [int(message.period_ms) for message in messages]
     if any(period != message.period_ms for period, message in zip(periods, messages)):
@@ -35,7 +36,7 @@ def _hyperperiod(messages: list[Message]) -> int:
 def delivery_samples(
     all_msgs: list[Message], channel: Channel
 ) -> dict[Message, list[Fraction]]:
-    """Возвращает задержки всех выпусков каждого типа за один гиперпериод."""
+    """возвращает задержки всех выпусков каждого типа за один гиперпериод"""
 
     if not all_msgs:
         raise ValueError("Список сообщений не должен быть пустым")
@@ -53,31 +54,51 @@ def delivery_samples(
     now = Fraction(0)
     delays: dict[Message, list[Fraction]] = {message: [] for message in all_msgs}
     channel_delay = _channel_delay(channel)
+
     while next_arrival < len(arrivals) or queue:
         if not queue and next_arrival < len(arrivals) and now < arrivals[next_arrival][0]:
             now = Fraction(arrivals[next_arrival][0])
+
         while next_arrival < len(arrivals) and arrivals[next_arrival][0] <= now:
             queue.append(arrivals[next_arrival])
             next_arrival += 1
-        release, order, selected = min(queue, key=lambda item: (item[2].priority, item[0], item[1]))
+
+        release, order, selected = min(
+            queue,
+            key=lambda item: (item[2].priority, item[0], item[1])
+        )
         queue.remove((release, order, selected))
+
         # Канал занят до конца передачи. Задержки на узле канал не занимают.
         finish = now + transmission_time(selected, channel)
         delays[selected].append(finish - release + channel_delay)
         now = finish
+
     return delays
 
 
 def arbitration_time(msg: Message, all_msgs: list[Message], channel: Channel) -> Fraction:
-    """Возвращает максимальную полную задержку сообщения за гиперпериод."""
+    """расчет задержки по формуле из конспекта с учетом приоритетов"""
 
     if msg not in all_msgs:
         raise ValueError("Целевое сообщение должно входить в список сообщений")
-    return max(delivery_samples(all_msgs, channel)[msg])
+
+    own_time = transmission_time(msg, channel)
+
+    higher_priority_time = sum(
+        (
+            transmission_time(other, channel)
+            for other in all_msgs
+            if other.priority < msg.priority
+        ),
+        Fraction(0)
+    )
+
+    return own_time + higher_priority_time + _channel_delay(channel)
 
 
 def jitter(delays: list[Fraction] | list[float]) -> Fraction | float:
-    """Разброс задержек: максимум минус минимум."""
+    """разброс задержек: максимум минус минимум"""
 
     if not delays:
         raise ValueError("Для вычисления джиттера нужен хотя бы один результат")
@@ -85,7 +106,6 @@ def jitter(delays: list[Fraction] | list[float]) -> Fraction | float:
 
 
 def meets_deadline(msg: Message, deadline: Fraction | float) -> bool:
-    """Сравнивает полную задержку с дедлайном, включая равенство."""
+    """сравнивает полную задержку с дедлайном, включая равенство"""
 
     return Fraction(str(deadline)) <= Fraction(str(msg.deadline_ms))
-

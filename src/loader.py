@@ -1,4 +1,4 @@
-"""Загрузка и проверка данных канала из CSV-файлов."""
+"""загрузка и проверка данных канала из CSV файлов"""
 
 import csv
 from decimal import Decimal, InvalidOperation
@@ -9,7 +9,7 @@ from .models import Channel, Message
 
 
 class DataValidationError(ValueError):
-    """Ошибка в формате или значениях входных данных."""
+    """ошибка в формате или значениях входных данных"""
 
 
 def _number(row: dict[str, str], key: str, path: Path, line: int, number_type: type):
@@ -17,15 +17,13 @@ def _number(row: dict[str, str], key: str, path: Path, line: int, number_type: t
         value = number_type(row[key])
     except (KeyError, TypeError, ValueError, InvalidOperation) as error:
         raise DataValidationError(f"{path}, строка {line}: поле '{key}' должно быть числом") from error
-    if (isinstance(value, Decimal) and not value.is_finite()) or (
-        isinstance(value, float) and not isfinite(value)
-    ):
+    if (isinstance(value, Decimal) and not value.is_finite()) or (isinstance(value, float) and not isfinite(value)):
         raise DataValidationError(f"{path}, строка {line}: поле '{key}' должно быть конечным")
     return value
 
 
 def load_channel(path: str | Path) -> Channel:
-    """Читает единственную строку channel.csv и проверяет параметры."""
+    """читает единственную строку channel.csv и проверяет параметры"""
 
     file_path = Path(path)
     try:
@@ -47,7 +45,7 @@ def load_channel(path: str | Path) -> Channel:
 
 
 def load_messages(path: str | Path) -> list[Message]:
-    """Читает сообщения из messages.csv и проверяет каждую строку."""
+    """читает сообщения из messages.csv и проверяет каждую строку"""
 
     file_path = Path(path)
     try:
